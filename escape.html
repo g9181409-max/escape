@@ -1,0 +1,3092 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+ content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>폐쇄 구역 — 지상으로</title>
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#020507;color:#deeadf;
+ font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;
+ touch-action:none;user-select:none;-webkit-user-select:none
+}
+#game{display:block;width:100%;height:100%}
+#shade{
+ position:fixed;inset:0;pointer-events:none;
+ box-shadow:inset 0 0 100px 20px #0009
+}
+#hud{position:fixed;inset:0;pointer-events:none}
+#info{
+ position:absolute;left:16px;top:14px;line-height:1.8;
+ font-size:13px;text-shadow:0 2px 5px #000
+}
+#area{font-size:11px;letter-spacing:2px;color:#a9c4af}
+#objective{font-weight:bold;color:#f2e6bc}
+#state{font-size:12px;color:#b4cdb9}
+#learning{font-size:11px;color:#99b9c3}
+#notice{
+ position:absolute;left:8%;top:25%;width:84%;
+ color:#efd2b6;font-size:14px;line-height:1.8;
+ text-align:center;text-shadow:0 2px 5px #000
+}
+#prompt{
+ position:absolute;left:5%;top:65%;width:90%;
+ color:#f4edcb;font-size:14px;text-align:center;
+ text-shadow:0 2px 5px #000
+}
+#cross{
+ position:absolute;left:50%;top:50%;
+ width:16px;height:16px;transform:translate(-50%,-50%);
+ border:1px solid #eef9e8cc;border-radius:50%;
+ box-shadow:0 0 3px 1px #000
+}
+#cross:after{
+ content:"";position:absolute;left:50%;top:50%;
+ width:4px;height:4px;transform:translate(-50%,-50%);
+ border-radius:50%;background:#efffe1;box-shadow:0 0 2px #000
+}
+#bars{position:absolute;left:16px;bottom:24px;width:150px}
+.label{font-size:11px;color:#b3c7b5;margin-top:8px}
+.bar{height:5px;background:#ffffff22;margin-top:5px}
+#stamina{height:100%;width:100%;background:#99c29f}
+#breathBox{display:none}
+#breathFill{height:100%;width:0%;background:#8ed8d1}
+#help{
+ position:absolute;left:25%;bottom:16px;width:72%;
+ text-align:center;font-size:11px;color:#a1b7a2
+}
+#tracker{
+ display:none;position:absolute;right:12px;top:12px;
+ width:152px;padding:8px;background:#06140eee;
+ border:1px solid #6e8f72;border-radius:9px
+}
+#radar{display:block;width:134px;height:134px}
+#radarText{
+ font-size:10px;line-height:1.6;white-space:pre-line;
+ text-align:center;color:#c7dcb5
+}
+.overlay{
+ position:fixed;inset:0;z-index:20;padding:20px;
+ display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(ellipse,#14261ff5,#010305fc)
+}
+.panel{
+ width:min(620px,100%);max-height:92vh;overflow:auto;
+ padding:26px;background:#08130fee;
+ border:1px solid #6b8c7288;border-radius:12px;
+ box-shadow:0 20px 90px #000
+}
+h1{font-size:32px;letter-spacing:3px;margin:12px 0}
+p{font-size:14px;line-height:1.85;color:#bfd0bf}
+strong{color:#f1e3b5}
+.eyebrow{font-size:11px;letter-spacing:3px;color:#9db8a3}
+button{
+ padding:12px;border:1px solid #7b9d7d;border-radius:8px;
+ color:#e5efdf;background:#1c3d2c;font:inherit;
+ cursor:pointer;touch-action:none
+}
+button:hover{background:#30563c}
+#start{width:100%;margin-top:18px;font-weight:bold}
+.settings{display:grid;gap:12px;margin-top:16px}
+.settings label{
+ display:flex;align-items:center;gap:9px;
+ font-size:13px;color:#becfbd
+}
+.settings input[type=range]{width:110px}
+#touch{display:none;position:fixed;inset:0;pointer-events:none}
+#stick{
+ position:absolute;left:24px;bottom:85px;
+ width:112px;height:112px;border-radius:50%;
+ border:1px solid #b4cfb866;background:#15302466;
+ pointer-events:auto
+}
+#knob{
+ position:absolute;left:35px;top:35px;
+ width:42px;height:42px;border-radius:50%;background:#b8d2bd66
+}
+#buttons{
+ position:absolute;right:16px;bottom:28px;display:grid;
+ grid-template-columns:68px 68px;gap:8px;pointer-events:auto
+}
+#buttons button{
+ height:53px;padding:0;font-size:12px;background:#143023dd
+}
+#buttons button.on{background:#587e58ee}
+#breathBtn{grid-column:1/-1}
+#errorBox{
+ display:none;position:fixed;inset:16px;z-index:100;
+ padding:20px;overflow:auto;white-space:pre-wrap;
+ color:#ffddce;background:#190b10f5;border:1px solid #dc8b7c
+}
+@media(pointer:coarse){
+ #touch{display:block}
+ #help{display:none}
+ #info{left:12px;top:10px}
+ #tracker{transform:scale(.81);transform-origin:top right}
+ #bars{width:112px;left:12px;bottom:18px}
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<div id="shade"></div>
+
+<div id="hud">
+ <div id="info">
+  <div id="area">지하 3층</div>
+  <div id="objective"></div>
+  <div id="state"></div>
+  <div id="learning"></div>
+ </div>
+
+ <div id="cross"></div>
+ <div id="notice"></div>
+ <div id="prompt"></div>
+
+ <div id="bars">
+  <div class="label">달리기 체력</div>
+  <div class="bar"><div id="stamina"></div></div>
+
+  <div id="breathBox">
+   <div class="label" id="breathLabel"></div>
+   <div class="bar"><div id="breathFill"></div></div>
+  </div>
+ </div>
+
+ <div id="help">
+  WASD 이동 · 마우스/← → 회전 · Shift 달리기 · C 웅크리기
+  · E 상호작용 · Q 레이더 · Space 숨 참기
+ </div>
+
+ <div id="tracker">
+  <canvas id="radar" width="268" height="268"></canvas>
+  <div id="radarText"></div>
+ </div>
+</div>
+
+<div id="touch">
+ <div id="stick"><div id="knob"></div></div>
+ <div id="buttons">
+  <button id="useBtn">상호작용</button>
+  <button id="radarBtn">레이더</button>
+  <button id="crouchBtn">웅크리기</button>
+  <button id="runBtn">달리기</button>
+  <button id="breathBtn">숨 참기 · 길게 누르기</button>
+ </div>
+</div>
+
+<div id="overlay" class="overlay">
+ <div class="panel">
+  <div class="eyebrow">다층 미로 생존 공포</div>
+  <h1 id="title">폐쇄 구역</h1>
+
+  <div id="description">
+   <p>
+    <strong>지하 3층 → 지하 2층 → 지하 1층 → 지상</strong><br>
+    필요한 열쇠는 <strong>3개 → 4개 → 5개</strong>입니다.
+    열쇠를 모두 모으면 출발 지점의
+    <strong>초록색 계단문</strong>으로 돌아가세요.
+   </p>
+   <p>
+    지하 3·2층에는 괴물 1마리,
+    <strong>지하 1층에는 괴물 2마리</strong>가 있습니다.
+    달리기와 레이더를 반복 사용하면 괴물의 청각 학습이 진행됩니다.
+    지하 1층에서는 달리기·레이더 신호에 두 마리 모두 반응합니다.
+   </p>
+   <p>
+    캐비닛에 숨은 상태에서 <strong>Space를 누르면 숨 참기</strong>입니다.
+    숨을 참는 동안 괴물의 접근과 수색이 멈추지만,
+    <strong>연속 3초가 되면 위치가 발각</strong>됩니다.
+    발각된 뒤에는 숨을 다시 참아도 막을 수 없습니다.
+   </p>
+   <p>
+    <strong>암전은 없습니다.</strong>
+    조명은 유지되며 이동할 때 화면 상하 흔들림도 없습니다.
+   </p>
+   <p>
+    WASD 이동 · 마우스/← → 회전 · Shift 달리기<br>
+    E 상호작용 · Q 레이더 · C 웅크리기 · Space 숨 참기<br>
+    Esc 마우스 해제 · 게임 화면 클릭으로 다시 잠금<br>
+    모바일: 왼쪽 스틱 이동 · 오른쪽 화면 드래그 회전
+   </p>
+   <p style="color:#dfb39a">
+    기계음·추격·괴물 얼굴 확대 연출이 있습니다.
+    작은 음량으로 시작하세요. 유혈 표현은 없습니다.
+   </p>
+  </div>
+
+  <div class="settings">
+   <label>
+    <input id="mild" type="checkbox">
+    사망 연출 약하게 보기
+   </label>
+   <label>
+    <input id="mute" type="checkbox">
+    소리 끄기
+   </label>
+   <label>
+    회전 감도
+    <input id="sensitivity" type="range" min="40" max="140" value="75">
+   </label>
+  </div>
+
+  <button id="start">지하 3층에서 시작</button>
+ </div>
+</div>
+
+<div id="errorBox"></div>
+
+<script>
+window.addEventListener("error",function(event){
+ const box=document.getElementById("errorBox");
+ if(!box)return;
+ box.style.display="block";
+ box.textContent=
+  "게임 오류\n\n"+event.message+
+  "\n위치: "+event.lineno+"번째 줄"+
+  "\n\n이 화면을 캡처해서 알려 주세요.";
+});
+</script>
+
+<script>
+"use strict";
+
+/* ======================================================
+   암전 없는 다층 통합판
+   지하 3층: 열쇠 3개 / 괴물 1마리
+   지하 2층: 열쇠 4개 / 괴물 1마리
+   지하 1층: 열쇠 5개 / 괴물 2마리
+====================================================== */
+
+const $=id=>document.getElementById(id);
+const canvas=$("game");
+const ctx=canvas.getContext("2d",{alpha:false});
+const radar=$("radar").getContext("2d");
+const touchMode=matchMedia("(pointer:coarse)").matches;
+
+const SIZE=25;
+const TAU=Math.PI*2;
+const FOV=Math.PI/2.9;
+
+const held=Object.create(null);
+const joy={x:0,y:0,id:null};
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=list=>list[Math.floor(Math.random()*list.length)];
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const cellId=(x,y)=>y*SIZE+x;
+
+let W,H,projection,depthBuffer;
+let map=[],floors=[],keys=[],lockers=[],enemies=[];
+let player=null,door=null;
+
+let mode="menu";
+let floorIndex=0;
+let keyCount=0;
+let totalTime=0;
+let levelTime=0;
+let lastFrame=0;
+
+let crouched=false;
+let runHeld=false;
+let radarOn=false;
+let stepTimer=0;
+let beepTimer=0;
+let directorTimer=12;
+let noticeEnd=0;
+
+let lookId=null;
+let lookX=0;
+
+let deathTime=0;
+let deathReason="";
+let deathMonster=0;
+let mildDeath=false;
+
+let audio=null;
+let machineStop=null;
+let machineCooldown=0;
+let machineHidden=1;
+let machineVisible=false;
+
+// 층을 올라가도 유지되는 청각 학습 기록
+const memory={
+ runSeconds:0,
+ radarPulses:0
+};
+
+// 암전 관련 변수 없음
+const breathing={
+ time:0,
+ caught:false,
+ touch:false
+};
+
+function floorNumber(){
+ return 3-floorIndex;
+}
+
+function neededKeys(){
+ return 3+floorIndex;
+}
+
+function sensitivity(){
+ return Number($("sensitivity").value)/100;
+}
+
+function resize(){
+ const scale=Math.min(1,850/innerWidth);
+ W=Math.max(240,Math.floor(innerWidth*scale));
+ H=Math.max(180,Math.floor(innerHeight*scale));
+ canvas.width=W;
+ canvas.height=H;
+ projection=W/(2*Math.tan(FOV/2));
+ depthBuffer=new Float32Array(W);
+}
+
+addEventListener("resize",resize);
+resize();
+
+function notify(text,seconds=4){
+ $("notice").textContent=text;
+ noticeEnd=levelTime+seconds;
+}
+
+/* ---------------- 지도·충돌·길 찾기 ---------------- */
+
+function isWall(x,y){
+ x=Math.floor(x);
+ y=Math.floor(y);
+
+ return x<0||y<0||x>=SIZE||y>=SIZE||
+  map[y][x]===1;
+}
+
+function neighbors(x,y){
+ return [
+  [x+1,y],[x-1,y],[x,y+1],[x,y-1]
+ ].filter(([a,b])=>!isWall(a,b));
+}
+
+function canStand(x,y,r=.18){
+ return !isWall(x-r,y-r)&&!isWall(x+r,y-r)&&
+  !isWall(x-r,y+r)&&!isWall(x+r,y+r);
+}
+
+function moveBody(body,dx,dy,r=.18){
+ if(canStand(body.x+dx,body.y,r)){
+  body.x+=dx;
+ }
+ if(canStand(body.x,body.y+dy,r)){
+  body.y+=dy;
+ }
+}
+
+function lineOfSight(a,b){
+ const steps=Math.ceil(distance(a,b)/.1);
+
+ for(let i=1;i<steps;i++){
+  const t=i/steps;
+
+  if(isWall(
+   a.x+(b.x-a.x)*t,
+   a.y+(b.y-a.y)*t
+  )){
+   return false;
+  }
+ }
+
+ return true;
+}
+
+function gridDistances(start){
+ const sx=Math.floor(start.x);
+ const sy=Math.floor(start.y);
+
+ const result=new Map([[cellId(sx,sy),0]]);
+ const queue=[[sx,sy]];
+
+ for(let i=0;i<queue.length;i++){
+  const [x,y]=queue[i];
+  const current=result.get(cellId(x,y));
+
+  for(const [nx,ny]of neighbors(x,y)){
+   const id=cellId(nx,ny);
+
+   if(!result.has(id)){
+    result.set(id,current+1);
+    queue.push([nx,ny]);
+   }
+  }
+ }
+
+ return result;
+}
+
+function findPath(start,target){
+ const sx=Math.floor(start.x);
+ const sy=Math.floor(start.y);
+ const tx=Math.floor(target.x);
+ const ty=Math.floor(target.y);
+
+ const first=cellId(sx,sy);
+ const goal=cellId(tx,ty);
+
+ if(first===goal)return [];
+
+ const queue=[[sx,sy]];
+ const previous=new Map([[first,null]]);
+
+ for(let i=0;i<queue.length;i++){
+  const [x,y]=queue[i];
+  const current=cellId(x,y);
+
+  if(current===goal)break;
+
+  for(const [nx,ny]of neighbors(x,y)){
+   const next=cellId(nx,ny);
+
+   if(!previous.has(next)){
+    previous.set(next,current);
+    queue.push([nx,ny]);
+   }
+  }
+ }
+
+ if(!previous.has(goal))return [];
+
+ const path=[];
+
+ for(let v=goal;v!==first;v=previous.get(v)){
+  path.push({
+   x:v%SIZE+.5,
+   y:Math.floor(v/SIZE)+.5
+  });
+ }
+
+ return path.reverse();
+}
+
+function generateWorld(){
+ map=Array.from(
+  {length:SIZE},
+  ()=>Array(SIZE).fill(1)
+ );
+
+ map[1][1]=0;
+ const stack=[[1,1]];
+
+ while(stack.length){
+  const [x,y]=stack[stack.length-1];
+
+  const choices=[
+   [x+2,y],[x-2,y],[x,y+2],[x,y-2]
+  ].filter(([nx,ny])=>
+   nx>0&&ny>0&&
+   nx<SIZE-1&&ny<SIZE-1&&
+   map[ny][nx]===1
+  );
+
+  if(!choices.length){
+   stack.pop();
+   continue;
+  }
+
+  const [nx,ny]=pick(choices);
+
+  map[(y+ny)/2][(x+nx)/2]=0;
+  map[ny][nx]=0;
+  stack.push([nx,ny]);
+ }
+
+ // 막다른 길 일부를 연결해 순환 통로 생성
+ for(let y=1;y<SIZE-1;y++){
+  for(let x=1;x<SIZE-1;x++){
+   if(map[y][x]||neighbors(x,y).length!==1){
+    continue;
+   }
+
+   const options=[
+    [1,0],[-1,0],[0,1],[0,-1]
+   ].filter(([dx,dy])=>{
+    const nx=x+dx*2;
+    const ny=y+dy*2;
+
+    return nx>0&&ny>0&&
+     nx<SIZE-1&&ny<SIZE-1&&
+     map[y+dy][x+dx]===1&&
+     map[ny][nx]===0;
+   });
+
+   if(options.length){
+    const [dx,dy]=pick(options);
+    map[y+dy][x+dx]=0;
+   }
+  }
+ }
+
+ floors=[];
+
+ for(let y=1;y<SIZE-1;y++){
+  for(let x=1;x<SIZE-1;x++){
+   if(!map[y][x]){
+    floors.push({x:x+.5,y:y+.5});
+   }
+  }
+ }
+
+ player={
+  x:1.5,y:1.5,angle:0,
+  stamina:100,exhausted:false,
+  hidden:false,locker:null,moving:false
+ };
+
+ door={x:1.5,y:1.5};
+
+ const opening=neighbors(1,1)[0];
+
+ player.angle=Math.atan2(
+  opening[1]-1,
+  opening[0]-1
+ );
+
+ const fromStart=gridDistances(player);
+ const selected=[player];
+
+ keys=[];
+
+ let candidates=floors.filter(p=>
+  fromStart.get(cellId(p.x|0,p.y|0))>15
+ );
+
+ for(let i=0;i<neededKeys();i++){
+  const maps=selected.map(gridDistances);
+
+  const options=candidates.length
+   ?candidates
+   :floors.filter(p=>
+    distance(p,player)>3&&
+    keys.every(k=>distance(k,p)>1)
+   );
+
+  const ranked=options.map(p=>({
+   p,
+   score:Math.min(
+    ...maps.map(m=>
+     m.get(cellId(p.x|0,p.y|0))||0
+    )
+   )+Math.random()*2
+  })).sort((a,b)=>b.score-a.score);
+
+  const chosen=ranked[0].p;
+
+  keys.push({
+   ...chosen,
+   index:i,
+   taken:false
+  });
+
+  selected.push(chosen);
+
+  candidates=candidates.filter(p=>
+   distance(p,chosen)>3
+  );
+ }
+
+ lockers=[];
+
+ let spots=floors.filter(p=>
+  distance(p,player)>3&&
+  keys.every(k=>distance(k,p)>1.3)
+ );
+
+ while(lockers.length<18&&spots.length){
+  const p=pick(spots);
+
+  const sides=[
+   [1,0],[-1,0],[0,1],[0,-1]
+  ].filter(([dx,dy])=>
+   isWall(p.x+dx,p.y+dy)
+  );
+
+  if(sides.length){
+   const [dx,dy]=pick(sides);
+
+   lockers.push({
+    x:p.x+dx*.28,
+    y:p.y+dy*.28,
+    cx:p.x,
+    cy:p.y,
+    index:lockers.length,
+    uses:0,
+    safeUntil:0
+   });
+  }
+
+  spots=spots.filter(v=>distance(v,p)>3);
+ }
+
+ enemies=[];
+
+ const amount=floorIndex===2?2:1;
+
+ for(let i=0;i<amount;i++){
+  let spawnOptions=floors.filter(p=>
+   distance(p,player)>10&&
+   enemies.every(e=>distance(e,p)>5)
+  );
+
+  if(!spawnOptions.length){
+   spawnOptions=floors.filter(p=>
+    distance(p,player)>6&&
+    enemies.every(e=>distance(e,p)>1)
+   );
+  }
+
+  const ranked=spawnOptions.map(p=>{
+   const startScore=
+    fromStart.get(cellId(p.x|0,p.y|0))||0;
+
+   const separation=enemies.length
+    ?Math.min(...enemies.map(e=>distance(e,p)))*3
+    :0;
+
+   return {p,score:startScore+separation};
+  }).sort((a,b)=>b.score-a.score);
+
+  const spawn=ranked[0].p;
+
+  enemies.push({
+   x:spawn.x,
+   y:spawn.y,
+   angle:0,
+   index:i,
+   state:"patrol",
+   target:null,
+   path:[],
+   repath:0,
+   lastSeen:null,
+   searchEnd:0,
+   heardAt:null,
+   check:null,
+   checkTimer:10+i*4,
+   witnessed:null,
+   inspectLocker:null,
+   inspectTime:0,
+   fatal:false,
+   investigateSpeed:false,
+   forcedLocker:null
+  });
+ }
+}
+
+/* ---------------- 음향 ---------------- */
+
+function initAudio(){
+ try{
+  const A=window.AudioContext||
+   window.webkitAudioContext;
+
+  if(!A)return;
+
+  if(!audio)audio=new A();
+
+  audio.resume().catch(()=>{});
+ }catch{}
+}
+
+function tone(
+ frequency,
+ duration=.12,
+ volume=.025,
+ type="sine",
+ end=null
+){
+ if(!audio||$("mute").checked)return;
+
+ const oscillator=audio.createOscillator();
+ const gain=audio.createGain();
+ const now=audio.currentTime;
+
+ oscillator.type=type;
+ oscillator.frequency.setValueAtTime(frequency,now);
+
+ if(end!==null){
+  oscillator.frequency.exponentialRampToValueAtTime(
+   Math.max(1,end),
+   now+duration
+  );
+ }
+
+ gain.gain.setValueAtTime(volume,now);
+ gain.gain.exponentialRampToValueAtTime(
+  .0001,
+  now+duration
+ );
+
+ oscillator.connect(gain).connect(audio.destination);
+ oscillator.start(now);
+ oscillator.stop(now+duration);
+
+ oscillator.onended=()=>{
+  oscillator.disconnect();
+  gain.disconnect();
+ };
+}
+
+// 괴물 등장·사망 시 1초 기계음
+function machineSound(){
+ if(
+  !audio||
+  audio.state!=="running"||
+  $("mute").checked
+ ){
+  return;
+ }
+
+ if(machineStop)machineStop();
+
+ const now=audio.currentTime;
+ const duration=1;
+
+ const master=audio.createGain();
+ const filter=audio.createBiquadFilter();
+
+ master.gain.setValueAtTime(.0001,now);
+ master.gain.exponentialRampToValueAtTime(
+  .024,now+.06
+ );
+ master.gain.exponentialRampToValueAtTime(
+  .0001,now+duration
+ );
+
+ master.connect(audio.destination);
+
+ filter.type="bandpass";
+ filter.Q.value=3.5;
+
+ filter.frequency.setValueAtTime(760,now);
+ filter.frequency.exponentialRampToValueAtTime(
+  230,now+duration
+ );
+
+ filter.connect(master);
+
+ const sources=[];
+ const gains=[];
+
+ for(const frequency of [91,137,203]){
+  const oscillator=audio.createOscillator();
+  const gain=audio.createGain();
+
+  oscillator.type="sawtooth";
+
+  oscillator.frequency.setValueAtTime(
+   frequency,now
+  );
+
+  oscillator.frequency.exponentialRampToValueAtTime(
+   frequency*.58,now+duration
+  );
+
+  gain.gain.value=.22;
+
+  oscillator.connect(gain);
+  gain.connect(filter);
+
+  oscillator.start(now);
+  oscillator.stop(now+duration);
+
+  sources.push(oscillator);
+  gains.push(gain);
+ }
+
+ const modulation=audio.createOscillator();
+ const modulationGain=audio.createGain();
+
+ modulation.type="triangle";
+ modulation.frequency.setValueAtTime(27,now);
+ modulation.frequency.linearRampToValueAtTime(
+  9,now+duration
+ );
+
+ modulationGain.gain.value=24;
+ modulation.connect(modulationGain);
+
+ sources.forEach(oscillator=>
+  modulationGain.connect(oscillator.frequency)
+ );
+
+ modulation.start(now);
+ modulation.stop(now+duration);
+
+ let done=false;
+
+ const stop=()=>{
+  if(done)return;
+  done=true;
+
+  [...sources,modulation].forEach(oscillator=>{
+   try{oscillator.stop();}catch{}
+   oscillator.disconnect();
+  });
+
+  gains.forEach(gain=>gain.disconnect());
+
+  modulationGain.disconnect();
+  filter.disconnect();
+  master.disconnect();
+
+  if(machineStop===stop)machineStop=null;
+ };
+
+ machineStop=stop;
+ modulation.onended=stop;
+}
+
+/* ---------------- 学習型 청각 ---------------- */
+
+function learningBonus(){
+ return Math.min(
+  12,
+  memory.runSeconds*.06+
+  memory.radarPulses*.12
+ );
+}
+
+// 실시간 위치가 아니라 소리 발생 순간의 위치 전달
+function emitNoise(type,baseRadius){
+ if(mode!=="play"||levelTime<7)return;
+
+ const learnedSignal=
+  type==="run"||type==="radar";
+
+ const radius=baseRadius+(
+  learnedSignal
+   ?floorIndex*8+learningBonus()
+   :floorIndex*2
+ );
+
+ for(const enemy of enemies){
+  const floorOneSignal=
+   floorIndex===2&&learnedSignal;
+
+  const effectiveRadius=
+   radius*(lineOfSight(player,enemy)?1:.7);
+
+  if(
+   !floorOneSignal&&
+   distance(player,enemy)>effectiveRadius
+  ){
+   continue;
+  }
+
+  if(["inspect","check"].includes(enemy.state)){
+   continue;
+  }
+
+  if(
+   enemy.state==="chase"&&
+   lineOfSight(enemy,player)
+  ){
+   continue;
+  }
+
+  enemy.state="investigate";
+  enemy.target={x:player.x,y:player.y};
+  enemy.heardAt={x:player.x,y:player.y};
+  enemy.searchEnd=levelTime+8+floorIndex*2;
+  enemy.repath=0;
+  enemy.investigateSpeed=learnedSignal;
+ }
+}
+
+/* ---------------- 이미지 생성 ---------------- */
+
+function makeMonster(second=false){
+ const image=document.createElement("canvas");
+ image.width=256;
+ image.height=384;
+
+ const q=image.getContext("2d");
+
+ q.lineCap="round";
+ q.lineJoin="round";
+ q.strokeStyle="#18211d";
+ q.lineWidth=24;
+
+ q.beginPath();
+ q.moveTo(100,137);q.lineTo(63,196);q.lineTo(42,290);
+ q.moveTo(156,137);q.lineTo(194,202);q.lineTo(214,290);
+ q.moveTo(110,247);q.lineTo(96,312);q.lineTo(87,371);
+ q.moveTo(146,247);q.lineTo(161,316);q.lineTo(174,371);
+ q.stroke();
+
+ q.fillStyle=second?"#35312b":"#29372f";
+
+ q.beginPath();
+ q.moveTo(97,122);q.lineTo(77,171);
+ q.lineTo(109,259);q.lineTo(149,259);
+ q.lineTo(178,172);q.lineTo(157,122);
+ q.closePath();
+ q.fill();
+
+ q.strokeStyle="#858873";
+ q.lineWidth=2;
+
+ for(let i=0;i<6;i++){
+  q.beginPath();
+  q.moveTo(128,158+i*13);
+  q.lineTo(98+i*2,151+i*13);
+  q.moveTo(128,158+i*13);
+  q.lineTo(159-i*2,151+i*13);
+  q.stroke();
+ }
+
+ q.fillStyle=second?"#aaa08b":"#999e85";
+
+ q.beginPath();
+ q.moveTo(96,45);q.lineTo(113,26);q.lineTo(141,30);
+ q.lineTo(161,52);q.lineTo(157,101);q.lineTo(142,139);
+ q.lineTo(116,140);q.lineTo(97,108);
+ q.closePath();
+ q.fill();
+
+ q.fillStyle="#101715";
+ q.beginPath();
+ q.ellipse(111,66,14,10,-.25,0,TAU);
+ q.fill();
+
+ q.beginPath();
+ q.ellipse(145,66,14,10,.25,0,TAU);
+ q.fill();
+
+ q.shadowBlur=17;
+ q.shadowColor=second?"#ffc444":"#ff281b";
+ q.fillStyle=second?"#ffd46a":"#ff674b";
+ q.fillRect(106,63,9,4);
+ q.fillRect(141,63,9,4);
+ q.shadowBlur=0;
+
+ q.fillStyle="#020403";
+ q.beginPath();
+ q.ellipse(129,105,19,28,0,0,TAU);
+ q.fill();
+
+ q.fillStyle="#e0d4ad";
+
+ for(let i=0;i<7;i++){
+  const x=112+i*5;
+
+  q.beginPath();
+  q.moveTo(x,84);q.lineTo(x+4,84);
+  q.lineTo(x+2,99+(i%2)*5);
+  q.closePath();
+  q.fill();
+
+  q.beginPath();
+  q.moveTo(x,122);q.lineTo(x+4,122);
+  q.lineTo(x+2,110-(i%2)*3);
+  q.closePath();
+  q.fill();
+ }
+
+ q.strokeStyle="#afb398";
+ q.lineWidth=3;
+
+ for(let i=0;i<4;i++){
+  q.beginPath();
+  q.moveTo(38+i*5,283);
+  q.lineTo(26+i*7,316+(i%2)*9);
+  q.moveTo(205+i*5,283);
+  q.lineTo(204+i*8,315+(i%2)*9);
+  q.stroke();
+ }
+
+ return image;
+}
+
+function makeItem(type){
+ const image=document.createElement("canvas");
+ image.width=128;
+ image.height=192;
+
+ const q=image.getContext("2d");
+
+ if(type==="key"){
+  q.shadowColor="#ffd550";
+  q.shadowBlur=20;
+  q.strokeStyle="#ffdf79";
+  q.lineWidth=10;
+
+  q.beginPath();
+  q.arc(64,60,22,0,TAU);
+  q.stroke();
+
+  q.beginPath();
+  q.moveTo(64,82);q.lineTo(64,150);
+  q.moveTo(64,128);q.lineTo(86,128);
+  q.moveTo(64,146);q.lineTo(80,146);
+  q.stroke();
+
+ }else if(type==="locker"){
+  const metal=q.createLinearGradient(20,0,110,0);
+
+  metal.addColorStop(0,"#162c38");
+  metal.addColorStop(.5,"#5b7480");
+  metal.addColorStop(1,"#172b36");
+
+  q.fillStyle=metal;
+  q.fillRect(20,8,88,180);
+  q.strokeStyle="#a4bdc0";
+  q.strokeRect(25,13,78,169);
+  q.fillStyle="#08141a";
+
+  for(let i=0;i<6;i++){
+   q.fillRect(37,28+i*7,52,3);
+  }
+
+  q.fillRect(86,91,5,22);
+  q.fillStyle="#d4e4d0";
+  q.font="bold 14px sans-serif";
+  q.textAlign="center";
+  q.fillText("은신처",64,151);
+
+ }else{
+  q.fillStyle="#153222";
+  q.fillRect(17,5,94,184);
+  q.strokeStyle="#85b68c";
+  q.lineWidth=4;
+  q.strokeRect(21,9,86,178);
+
+  q.fillStyle="#caffbd";
+  q.shadowColor="#77ff9c";
+  q.shadowBlur=15;
+  q.fillRect(28,15,72,25);
+  q.shadowBlur=0;
+
+  q.fillStyle="#173c21";
+  q.font="bold 16px sans-serif";
+  q.textAlign="center";
+  q.fillText("계단 ↑",64,34);
+
+  q.strokeStyle="#6b9770";
+  q.strokeRect(35,54,58,115);
+  q.fillStyle="#d0e2c0";
+  q.fillRect(82,107,10,4);
+ }
+
+ return image;
+}
+
+const sprites={
+ monster0:makeMonster(false),
+ monster1:makeMonster(true),
+ key:makeItem("key"),
+ locker:makeItem("locker"),
+ door:makeItem("door")
+};
+
+const wallSigns=[
+ "01 냉각","02 정비","03 설비","04 통제"
+].map(text=>{
+ const image=document.createElement("canvas");
+ image.width=180;
+ image.height=52;
+
+ const q=image.getContext("2d");
+
+ q.fillStyle="#12201b";
+ q.fillRect(0,0,180,52);
+ q.strokeStyle="#c9d9b3";
+ q.lineWidth=3;
+ q.strokeRect(2,2,176,48);
+ q.fillStyle="#e2e8c7";
+ q.font="bold 25px sans-serif";
+ q.textAlign="center";
+ q.textBaseline="middle";
+ q.fillText(text,90,26);
+
+ return image;
+});
+
+/* ---------------- 상호작용 ---------------- */
+
+function nearbyObject(){
+ if(player.hidden){
+  return {type:"leave",object:player.locker};
+ }
+
+ const options=[];
+
+ for(const key of keys){
+  if(
+   !key.taken&&
+   distance(player,key)<1.08&&
+   lineOfSight(player,key)
+  ){
+   options.push({
+    type:"key",
+    object:key,
+    priority:0,
+    d:distance(player,key)
+   });
+  }
+ }
+
+ if(distance(player,door)<1.15){
+  options.push({
+   type:"door",object:door,priority:1,d:0
+  });
+ }
+
+ for(const locker of lockers){
+  if(
+   distance(player,locker)<1.1&&
+   lineOfSight(player,locker)
+  ){
+   options.push({
+    type:"locker",
+    object:locker,
+    priority:2,
+    d:distance(player,locker)
+   });
+  }
+ }
+
+ options.sort((a,b)=>
+  a.priority-b.priority||a.d-b.d
+ );
+
+ return options[0];
+}
+
+function resetBreathing(){
+ breathing.time=0;
+ breathing.caught=false;
+ breathing.touch=false;
+ held.Space=false;
+ $("breathBtn").classList.remove("on");
+}
+
+function interact(){
+ if(mode!=="play")return;
+
+ const item=nearbyObject();
+ if(!item)return;
+
+ if(item.type==="key"){
+  item.object.taken=true;
+  keyCount++;
+
+  tone(650,.2,.035,"sine",1100);
+  emitNoise("key",7);
+  directorTimer=Math.min(directorTimer,3);
+
+  notify(
+   keyCount===neededKeys()
+    ?"열쇠를 모두 모았습니다! 초록색 계단문으로 돌아가세요!"
+    :`열쇠 ${keyCount} / ${neededKeys()}개 획득`,
+   5
+  );
+
+ }else if(item.type==="door"){
+  if(keyCount>=neededKeys()){
+   finishFloor();
+  }else{
+   tone(90,.15,.025,"square");
+   notify(
+    `열쇠가 ${neededKeys()-keyCount}개 더 필요합니다.`
+   );
+  }
+
+ }else if(item.type==="locker"){
+  const witnessed=enemies.filter(seesPlayer);
+
+  player.hidden=true;
+  player.locker=item.object;
+  player.x=item.object.cx;
+  player.y=item.object.cy;
+  player.moving=false;
+  item.object.uses++;
+
+  resetBreathing();
+
+  runHeld=false;
+  $("runBtn").classList.remove("on");
+
+  emitNoise("locker",5);
+  tone(95,.2,.025,"triangle",40);
+
+  for(const enemy of witnessed){
+   enemy.witnessed=item.object;
+   enemy.forcedLocker=item.object;
+   targetLocker(enemy,item.object);
+  }
+
+  notify(
+   witnessed.length
+    ?"숨는 모습을 들켰습니다! 나와서 도망치세요!"
+    :"은신 중 · Space 숨 참기 · 연속 3초가 되면 발각",
+   4
+  );
+
+ }else{
+  player.hidden=false;
+  player.locker=null;
+
+  resetBreathing();
+
+  emitNoise("locker",4);
+  tone(80,.15,.02,"triangle",140);
+ }
+}
+
+function toggleRadar(){
+ if(mode!=="play")return;
+
+ radarOn=!radarOn;
+ beepTimer=0;
+
+ $("tracker").style.display=
+  radarOn?"block":"none";
+
+ $("radarBtn").classList.toggle("on",radarOn);
+}
+
+function toggleCrouch(){
+ if(mode!=="play"||player.hidden)return;
+
+ crouched=!crouched;
+
+ $("crouchBtn").classList.toggle("on",crouched);
+}
+
+function breathPressed(){
+ return mode==="play"&&
+  player&&
+  player.hidden&&
+  Boolean(held.Space||breathing.touch);
+}
+
+function breathProtects(){
+ return breathPressed()&&!breathing.caught;
+}
+
+/* ---------------- 플레이어 이동 ---------------- */
+
+function updatePlayer(dt){
+ if(held.ArrowLeft){
+  player.angle-=dt*1.8*sensitivity();
+ }
+
+ if(held.ArrowRight){
+  player.angle+=dt*1.8*sensitivity();
+ }
+
+ if(player.hidden){
+  player.moving=false;
+  player.stamina=Math.min(
+   100,player.stamina+16*dt
+  );
+  return;
+ }
+
+ let forward=
+  (held.KeyW?1:0)-
+  (held.KeyS?1:0)-
+  joy.y;
+
+ let sideways=
+  (held.KeyD?1:0)-
+  (held.KeyA?1:0)+
+  joy.x;
+
+ const length=Math.hypot(forward,sideways);
+
+ if(length>1){
+  forward/=length;
+  sideways/=length;
+ }
+
+ player.moving=length>.08;
+
+ if(player.exhausted&&player.stamina>=25){
+  player.exhausted=false;
+ }
+
+ const sprint=player.moving&&
+  !crouched&&
+  !player.exhausted&&
+  (held.ShiftLeft||held.ShiftRight||runHeld)&&
+  player.stamina>0;
+
+ const speed=crouched?1.03:sprint?3.25:2.04;
+
+ player.stamina=clamp(
+  player.stamina+(sprint?-25:14)*dt,
+  0,100
+ );
+
+ if(player.stamina<=0){
+  player.exhausted=true;
+ }
+
+ if(sprint){
+  memory.runSeconds+=dt;
+ }
+
+ const c=Math.cos(player.angle);
+ const s=Math.sin(player.angle);
+
+ moveBody(
+  player,
+  (c*forward-s*sideways)*speed*dt,
+  (s*forward+c*sideways)*speed*dt
+ );
+
+ if(player.moving){
+  stepTimer-=dt;
+
+  if(stepTimer<=0){
+   tone(
+    rand(45,65),
+    .1,
+    sprint?.035:.012,
+    "triangle",
+    25
+   );
+
+   emitNoise(
+    sprint?"run":crouched?"crouch":"walk",
+    crouched?1.6:sprint?11:5
+   );
+
+   stepTimer=sprint?.29:crouched?.72:.48;
+  }
+ }else{
+  stepTimer=0;
+ }
+}
+
+/* ---------------- 숨 참기 3초 ---------------- */
+
+function updateBreathing(dt){
+ if(!player.hidden){
+  breathing.time=0;
+  breathing.caught=false;
+
+ }else if(breathPressed()&&!breathing.caught){
+  breathing.time+=dt;
+
+  if(breathing.time>=3){
+   breathing.time=3;
+   breathing.caught=true;
+   player.locker.safeUntil=0;
+
+   for(const enemy of enemies){
+    enemy.witnessed=player.locker;
+    enemy.forcedLocker=player.locker;
+
+    if(
+     enemy.state==="inspect"&&
+     enemy.inspectLocker===player.locker
+    ){
+     enemy.fatal=true;
+    }else{
+     targetLocker(enemy,player.locker);
+    }
+   }
+
+   notify(
+    "숨을 너무 오래 참았습니다! 위치가 발각됐습니다. 나와서 도망치세요!",
+    5
+   );
+
+   tone(140,.4,.025,"sawtooth",45);
+  }
+
+ }else if(!breathPressed()&&!breathing.caught){
+  // 연속 3초 기준이므로 놓으면 초기화
+  breathing.time=0;
+ }
+
+ $("breathBtn").classList.toggle(
+  "on",breathProtects()
+ );
+}
+
+/* ---------------- 괴물 AI ---------------- */
+
+function seesPlayer(enemy){
+ if(player.hidden)return false;
+
+ const d=distance(player,enemy);
+
+ if(
+  d>(crouched?5:8.5)||
+  !lineOfSight(enemy,player)
+ ){
+  return false;
+ }
+
+ if(d<1.35)return true;
+
+ const angle=Math.atan2(
+  player.y-enemy.y,
+  player.x-enemy.x
+ )-enemy.angle;
+
+ return Math.abs(
+  Math.atan2(Math.sin(angle),Math.cos(angle))
+ )<Math.PI*.38;
+}
+
+function patrolPoint(){
+ const options=keyCount===0&&floorIndex===0
+  ?floors.filter(p=>
+   p.x<4||p.y<4||
+   p.x>SIZE-5||p.y>SIZE-5
+  )
+  :floors;
+
+ return {...pick(options)};
+}
+
+function updateDirector(dt){
+ directorTimer-=dt;
+
+ if(directorTimer>0||levelTime<8)return;
+
+ directorTimer=keyCount>=3?5:keyCount>=2?10:17;
+
+ if(breathProtects())return;
+
+ // 디렉터는 정확한 위치 대신 구역의 임의 지점만 제공
+ const size=keyCount>=3?4:7;
+
+ const x=Math.floor(player.x/size)*size;
+ const y=Math.floor(player.y/size)*size;
+
+ const options=floors.filter(p=>
+  p.x>=x&&p.x<x+size&&
+  p.y>=y&&p.y<y+size&&
+  distance(p,player)>1.7
+ );
+
+ for(const enemy of enemies){
+  if(enemy.state==="patrol"&&options.length){
+   enemy.target={...pick(options)};
+   enemy.repath=0;
+  }
+ }
+}
+
+function chooseLocker(enemy,origin=enemy,radius=7){
+ const options=lockers.filter(locker=>
+  distance(origin,{
+   x:locker.cx,y:locker.cy
+  })<radius&&
+  levelTime>=locker.safeUntil
+ );
+
+ if(!options.length)return null;
+
+ const weights=options.map(locker=>
+  1+locker.uses*2.8
+ );
+
+ let value=Math.random()*
+  weights.reduce((a,b)=>a+b,0);
+
+ for(let i=0;i<options.length;i++){
+  value-=weights[i];
+  if(value<=0)return options[i];
+ }
+
+ return options[options.length-1];
+}
+
+function targetLocker(enemy,locker){
+ enemy.state="check";
+ enemy.check=locker;
+ enemy.target={x:locker.cx,y:locker.cy};
+ enemy.path=[];
+ enemy.repath=0;
+ enemy.inspectLocker=null;
+}
+
+function beginInspection(enemy){
+ const locker=enemy.check;
+
+ enemy.state="inspect";
+ enemy.inspectTime=0;
+ enemy.inspectLocker=locker;
+ enemy.path=[];
+
+ const occupied=
+  player.hidden&&player.locker===locker;
+
+ const repeatRisk=clamp(
+  (locker.uses-1)*.18,0,.72
+ );
+
+ enemy.fatal=occupied&&(
+  enemy.witnessed===locker||
+  breathing.caught||
+  Math.random()<repeatRisk
+ );
+
+ if(occupied){
+  notify(
+   "괴물이 캐비닛 앞에 멈춰 안을 들여다봅니다…",
+   3
+  );
+
+  tone(73,.65,.018,"triangle",38);
+ }
+}
+
+function updateInspection(enemy,dt){
+ const locker=enemy.inspectLocker;
+
+ if(!locker){
+  enemy.state="patrol";
+  enemy.target=null;
+  return;
+ }
+
+ if(!player.hidden&&seesPlayer(enemy)){
+  enemy.state="chase";
+  enemy.lastSeen={x:player.x,y:player.y};
+  enemy.target={...enemy.lastSeen};
+  enemy.searchEnd=levelTime+4;
+  enemy.inspectLocker=null;
+  enemy.check=null;
+  enemy.repath=0;
+  enemy.forcedLocker=null;
+  return;
+ }
+
+ if(
+  !player.hidden&&
+  distance(player,enemy)<.6&&
+  lineOfSight(enemy,player)
+ ){
+  die("캐비닛을 나오다 괴물에게 붙잡혔습니다.",enemy);
+  return;
+ }
+
+ enemy.inspectTime+=dt;
+
+ const occupied=
+  player.hidden&&player.locker===locker;
+
+ const angle=Math.atan2(
+  locker.y-enemy.y,
+  locker.x-enemy.x
+ );
+
+ if(enemy.inspectTime<2.1){
+  enemy.angle=angle;
+
+ }else{
+  if(occupied&&enemy.fatal){
+   die(
+    "괴물이 은신처 안의 당신을 발견했습니다.",
+    enemy
+   );
+   return;
+  }
+
+  enemy.angle=angle+Math.PI*clamp(
+   (enemy.inspectTime-2.1)/1.2,0,1
+  );
+ }
+
+ if(enemy.inspectTime>=3.3){
+  locker.safeUntil=levelTime+18;
+
+  enemy.state="patrol";
+  enemy.check=null;
+  enemy.inspectLocker=null;
+  enemy.fatal=false;
+  enemy.heardAt=null;
+  enemy.witnessed=null;
+  enemy.forcedLocker=null;
+  enemy.path=[];
+  enemy.repath=0;
+  enemy.checkTimer=Math.max(enemy.checkTimer,10);
+  enemy.investigateSpeed=false;
+
+  const options=floors.filter(p=>
+   distance(p,{
+    x:locker.cx,y:locker.cy
+   })>5
+  );
+
+  enemy.target=options.length
+   ?{...pick(options)}
+   :patrolPoint();
+
+  if(occupied){
+   notify(
+    enemies.length>1
+     ?"괴물이 돌아서 떠납니다. 다른 괴물도 조심하세요."
+     :"괴물이 돌아서 떠납니다. 아직 방심하지 마세요.",
+    3
+   );
+  }
+ }
+}
+
+function updateEnemy(enemy,dt){
+ if(levelTime<7||breathProtects())return;
+
+ if(enemy.state==="inspect"){
+  updateInspection(enemy,dt);
+  return;
+ }
+
+ if(seesPlayer(enemy)){
+  if(enemy.state!=="chase"){
+   notify(
+    "발각됐습니다! 모퉁이를 돌아 시야를 끊으세요!",
+    2.5
+   );
+  }
+
+  enemy.state="chase";
+  enemy.lastSeen={x:player.x,y:player.y};
+  enemy.target={...enemy.lastSeen};
+  enemy.searchEnd=levelTime+4;
+  enemy.check=null;
+  enemy.forcedLocker=null;
+
+ }else if(
+  enemy.state==="chase"&&
+  levelTime>enemy.searchEnd
+ ){
+  enemy.state="investigate";
+  enemy.target=enemy.lastSeen
+   ?{...enemy.lastSeen}
+   :patrolPoint();
+
+  enemy.searchEnd=levelTime+7;
+  enemy.repath=0;
+ }
+
+ if(
+  !player.hidden&&
+  distance(player,enemy)<.6&&
+  lineOfSight(enemy,player)
+ ){
+  die("괴물에게 붙잡혔습니다.",enemy);
+  return;
+ }
+
+ enemy.checkTimer-=dt;
+
+ if(
+  !["chase","check"].includes(enemy.state)&&
+  enemy.checkTimer<=0
+ ){
+  enemy.checkTimer=keyCount>=2
+   ?rand(5,9)
+   :rand(13,20);
+
+  if(Math.random()<(keyCount>=2?.82:.35)){
+   const locker=chooseLocker(enemy);
+
+   if(locker)targetLocker(enemy,locker);
+  }
+ }
+
+ if(!enemy.target){
+  enemy.target=patrolPoint();
+  enemy.repath=0;
+ }
+
+ if(distance(enemy,enemy.target)<.21){
+  if(enemy.state==="check"&&enemy.check){
+   beginInspection(enemy);
+   return;
+  }
+
+  if(enemy.state==="investigate"){
+   if(enemy.heardAt){
+    const locker=chooseLocker(
+     enemy,enemy.heardAt,2.5
+    );
+
+    enemy.heardAt=null;
+
+    if(locker){
+     targetLocker(enemy,locker);
+     return;
+    }
+   }
+
+   if(levelTime<enemy.searchEnd){
+    enemy.angle+=dt*1.3;
+    return;
+   }
+
+   enemy.state="patrol";
+   enemy.investigateSpeed=false;
+  }
+
+  if(enemy.state!=="chase"){
+   enemy.target=patrolPoint();
+   enemy.repath=0;
+  }
+ }
+
+ enemy.repath-=dt;
+
+ if(enemy.repath<=0){
+  enemy.path=findPath(enemy,enemy.target);
+
+  enemy.repath=enemy.state==="chase"
+   ?.25
+   :Math.max(.4,1.1-floorIndex*.2);
+ }
+
+ let waypoint=enemy.path[0];
+
+ if(waypoint&&distance(enemy,waypoint)<.1){
+  enemy.path.shift();
+  waypoint=enemy.path[0];
+ }
+
+ if(
+  !waypoint&&
+  distance(enemy,enemy.target)>.1&&
+  lineOfSight(enemy,enemy.target)
+ ){
+  waypoint=enemy.target;
+ }
+
+ if(waypoint){
+  const dx=waypoint.x-enemy.x;
+  const dy=waypoint.y-enemy.y;
+  const length=Math.hypot(dx,dy);
+
+  if(length>.001){
+   let speed=enemy.state==="chase"
+    ?2.58
+    :enemy.state==="investigate"&&enemy.investigateSpeed
+     ?2.05
+     :enemy.state==="check"&&enemy.forcedLocker
+      ?2.15
+      :1.27;
+
+   // 층 및 열쇠에 따른 기본 난이도만 유지
+   // 암전 속도 증가는 없음
+   speed+=floorIndex*.12+(keyCount>=2?.22:0);
+
+   const step=Math.min(speed*dt,length);
+   enemy.angle=Math.atan2(dy,dx);
+
+   moveBody(
+    enemy,
+    dx/length*step,
+    dy/length*step,
+    .17
+   );
+  }
+ }
+}
+
+/* ---------------- 괴물 등장음 ---------------- */
+
+function updateAppearance(dt){
+ machineCooldown=Math.max(
+  0,machineCooldown-dt
+ );
+
+ const inView=!player.hidden&&enemies.some(enemy=>{
+  const angle=Math.atan2(
+   enemy.y-player.y,
+   enemy.x-player.x
+  )-player.angle;
+
+  const relative=Math.atan2(
+   Math.sin(angle),Math.cos(angle)
+  );
+
+  return distance(enemy,player)<12&&
+   Math.abs(relative)<FOV/2+.06&&
+   lineOfSight(player,enemy);
+ });
+
+ if(inView){
+  if(
+   !machineVisible&&
+   machineHidden>=.8&&
+   machineCooldown<=0
+  ){
+   machineSound();
+   machineCooldown=7;
+  }
+
+  machineHidden=0;
+
+ }else{
+  machineHidden+=dt;
+ }
+
+ machineVisible=inView;
+}
+
+/* ---------------- 레이더 ---------------- */
+
+function updateRadar(dt){
+ if(!radarOn)return;
+
+ const nearestEnemy=Math.min(
+  ...enemies.map(enemy=>distance(enemy,player))
+ );
+
+ beepTimer-=dt;
+
+ if(beepTimer<=0){
+  memory.radarPulses++;
+
+  tone(880,.075,.026,"sine",820);
+  emitNoise("radar",10);
+
+  beepTimer=clamp(nearestEnemy/13,.38,1.55);
+ }
+
+ const C=134;
+
+ radar.fillStyle="#06130c";
+ radar.fillRect(0,0,268,268);
+ radar.strokeStyle="#375c40";
+ radar.lineWidth=1;
+
+ for(const radius of [34,69,104]){
+  radar.beginPath();
+  radar.arc(C,C,radius,0,TAU);
+  radar.stroke();
+ }
+
+ radar.beginPath();
+ radar.moveTo(C,25);
+ radar.lineTo(C,243);
+ radar.moveTo(25,C);
+ radar.lineTo(243,C);
+ radar.stroke();
+
+ radar.strokeStyle="#7aa97c";
+ radar.beginPath();
+ radar.moveTo(C,C);
+ radar.lineTo(
+  C+Math.sin(levelTime*2)*104,
+  C-Math.cos(levelTime*2)*104
+ );
+ radar.stroke();
+
+ function position(target){
+  const d=distance(player,target);
+
+  const angle=Math.atan2(
+   target.y-player.y,
+   target.x-player.x
+  )-player.angle;
+
+  const radius=Math.min(92,d*5);
+
+  return {
+   x:C+Math.sin(angle)*radius,
+   y:C-Math.cos(angle)*radius,
+   outside:d*5>92
+  };
+ }
+
+ radar.textAlign="center";
+ radar.textBaseline="middle";
+ radar.font="12px sans-serif";
+ radar.fillStyle="#b7d5b5";
+ radar.fillText("정면",C,13);
+
+ const remaining=keys.filter(key=>!key.taken);
+
+ for(const key of remaining){
+  const p=position(key);
+
+  radar.fillStyle="#ffdc70";
+  radar.strokeStyle="#ffdc70";
+  radar.lineWidth=2;
+
+  radar.beginPath();
+  radar.moveTo(p.x,p.y-6);
+  radar.lineTo(p.x+6,p.y);
+  radar.lineTo(p.x,p.y+6);
+  radar.lineTo(p.x-6,p.y);
+  radar.closePath();
+
+  if(p.outside)radar.stroke();
+  else radar.fill();
+
+  radar.font="bold 15px sans-serif";
+  radar.fillText(
+   String(key.index+1),
+   p.x,p.y-17
+  );
+ }
+
+ if(keyCount>=neededKeys()){
+  const p=position(door);
+
+  radar.fillStyle="#88ffa0";
+  radar.fillRect(p.x-5,p.y-5,10,10);
+  radar.font="12px sans-serif";
+  radar.fillText("계단",p.x,p.y-16);
+ }
+
+ for(const enemy of enemies){
+  const p=position(enemy);
+
+  radar.fillStyle=enemy.index
+   ?"#ff9a55"
+   :"#ff6456";
+
+  radar.beginPath();
+  radar.arc(p.x,p.y,5,0,TAU);
+  radar.fill();
+
+  if(enemies.length>1){
+   radar.font="11px sans-serif";
+   radar.fillText(
+    "괴물"+(enemy.index+1),
+    p.x,p.y+14
+   );
+  }
+ }
+
+ radar.fillStyle="#ecf5e6";
+ radar.beginPath();
+ radar.moveTo(C,C-7);
+ radar.lineTo(C-5,C+5);
+ radar.lineTo(C+5,C+5);
+ radar.closePath();
+ radar.fill();
+
+ const near=remaining.length
+  ?Math.min(
+   ...remaining.map(key=>distance(player,key))
+  )
+  :distance(player,door);
+
+ $("radarText").textContent=
+  "노랑: 열쇠 · 빨강: 괴물\n"+
+  (remaining.length?"가까운 열쇠":"계단문")+
+  ": 약 "+Math.round(near)+"m\n"+
+  "직선거리 · 소음 주의";
+}
+
+/* ---------------- 벽·레이캐스팅 ---------------- */
+
+const wallColors=[
+ [87,113,125],
+ [115,100,79],
+ [81,112,91],
+ [117,82,85]
+];
+
+const wallAccents=[
+ [143,207,235],
+ [235,190,103],
+ [143,214,155],
+ [225,139,137]
+];
+
+function drawWall(x,hit,top,h){
+ const region=(
+  Math.floor(hit.mx/6)+
+  Math.floor(hit.my/6)*3+
+  floorIndex
+ )%4;
+
+ const hash=(
+  Math.imul(hit.mx,73856093)^
+  Math.imul(hit.my,19349663)
+ )>>>0;
+
+ const pattern=hash%4;
+
+ const light=Math.max(
+  .13,1/(1+hit.depth*.20)
+ )*(hit.side?.8:1);
+
+ const base=wallColors[region];
+ const accent=wallAccents[region];
+
+ function color(rgb,scale=1){
+  return "rgb("+
+   Math.round(rgb[0]*light*scale)+","+
+   Math.round(rgb[1]*light*scale)+","+
+   Math.round(rgb[2]*light*scale)+")";
+ }
+
+ function band(start,size,fill){
+  ctx.fillStyle=fill;
+  ctx.fillRect(
+   x,top+h*start,3,Math.max(1,h*size)
+  );
+ }
+
+ ctx.fillStyle=color(base);
+ ctx.fillRect(x,top,3,h);
+
+ band(.18,.055,color(accent));
+ band(.86,.045,color(base,.45));
+
+ if(hit.u<.025||hit.u>.975){
+  ctx.fillStyle=color(base,.4);
+  ctx.fillRect(x,top,3,h);
+ }
+
+ if(pattern===0){
+  band(.4,.015,color(base,.45));
+  band(.69,.015,color(base,.45));
+
+  if(Math.abs(hit.u-.5)<.012){
+   ctx.fillStyle=color(base,.55);
+   ctx.fillRect(x,top,3,h);
+  }
+
+ }else if(
+  pattern===1&&hit.u>.2&&hit.u<.8
+ ){
+  band(.39,.31,color(base,.38));
+
+  if(hit.depth<7){
+   for(let i=0;i<5;i++){
+    band(.42+i*.05,.018,color(base,.95));
+   }
+  }
+
+ }else if(pattern===2){
+  const pipe=Math.abs(hit.u-.5);
+
+  if(pipe<.075){
+   ctx.fillStyle=color(
+    base,pipe<.035?1.5:.7
+   );
+   ctx.fillRect(x,top+h*.25,3,h*.58);
+
+   band(.34,.035,color(accent,.8));
+   band(.73,.035,color(accent,.8));
+  }
+
+ }else if(
+  pattern===3&&hit.u>.16&&hit.u<.84
+ ){
+  band(.34,.44,color(base,.65));
+  band(.34,.018,color(accent,.7));
+  band(.76,.018,color(base,.3));
+
+  if(hit.u>.68&&hit.u<.74){
+   band(.52,.08,color(accent));
+  }
+ }
+
+ if(hit.u>=.31&&hit.u<=.69){
+  const sx=Math.min(
+   179,
+   Math.floor((hit.u-.31)/.38*180)
+  );
+
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,light*1.7);
+
+  ctx.drawImage(
+   wallSigns[region],
+   sx,0,Math.min(2,180-sx),52,
+   x,top+h*.24,3,h*.11
+  );
+
+  ctx.restore();
+ }
+}
+
+function castRay(dx,dy){
+ let mx=player.x|0;
+ let my=player.y|0;
+ let side=0;
+
+ const ax=Math.abs(1/(dx||1e-9));
+ const ay=Math.abs(1/(dy||1e-9));
+
+ const sx=dx<0?-1:1;
+ const sy=dy<0?-1:1;
+
+ let tx=(
+  dx<0?player.x-mx:mx+1-player.x
+ )*ax;
+
+ let ty=(
+  dy<0?player.y-my:my+1-player.y
+ )*ay;
+
+ for(let i=0;i<100;i++){
+  if(tx<ty){
+   tx+=ax;
+   mx+=sx;
+   side=0;
+  }else{
+   ty+=ay;
+   my+=sy;
+   side=1;
+  }
+
+  if(isWall(mx,my))break;
+ }
+
+ const depth=Math.max(
+  .03,side?ty-ay:tx-ax
+ );
+
+ let u=side
+  ?player.x+depth*dx
+  :player.y+depth*dy;
+
+ u-=Math.floor(u);
+
+ return {depth,side,u,mx,my};
+}
+
+function activeInspector(){
+ if(!player.hidden)return null;
+
+ return enemies.filter(enemy=>
+  enemy.state==="inspect"&&
+  enemy.inspectLocker===player.locker
+ ).sort((a,b)=>
+  a.inspectTime-b.inspectTime
+ )[0]||null;
+}
+
+function drawWorld(){
+ const eye=player.hidden
+  ?.4
+  :crouched?.32:.52;
+
+ // 상하 카메라 흔들림 없음
+ const horizon=H*.48;
+
+ const fx=Math.cos(player.angle);
+ const fy=Math.sin(player.angle);
+
+ const px=-fy*Math.tan(FOV/2);
+ const py=fx*Math.tan(FOV/2);
+
+ ctx.fillStyle="#070c10";
+ ctx.fillRect(0,0,W,H);
+
+ const floorGradient=ctx.createLinearGradient(
+  0,horizon,0,H
+ );
+
+ floorGradient.addColorStop(0,"#090e0f");
+ floorGradient.addColorStop(1,"#2b342f");
+
+ ctx.fillStyle=floorGradient;
+ ctx.fillRect(0,horizon,W,H-horizon);
+
+ for(let x=0;x<W;x+=2){
+  const camera=2*(x+.5)/W-1;
+
+  const hit=castRay(
+   fx+px*camera,
+   fy+py*camera
+  );
+
+  depthBuffer[x]=hit.depth;
+
+  if(x+1<W){
+   depthBuffer[x+1]=hit.depth;
+  }
+
+  const top=
+   horizon-projection*(1-eye)/hit.depth;
+
+  const bottom=
+   horizon+projection*eye/hit.depth;
+
+  drawWall(x,hit,top,bottom-top);
+ }
+
+ const inspector=activeInspector();
+
+ let objects=[
+  {
+   type:"door",
+   ...door,
+   h:.95,w:.56
+  },
+
+  ...lockers.map(locker=>({
+   type:"locker",
+   ...locker,
+   h:.86,w:.49
+  })),
+
+  ...keys.filter(key=>!key.taken).map(key=>({
+   type:"key",
+   ...key,
+   h:.35,w:.24,
+   lift:.18+
+    Math.sin(levelTime*2+key.index)*.025
+  })),
+
+  ...enemies.filter(enemy=>
+   enemy!==inspector
+  ).map(enemy=>({
+   type:"monster"+enemy.index,
+   x:enemy.x,y:enemy.y,
+   h:1.13,w:.76
+  }))
+ ];
+
+ objects=objects.map(object=>{
+  const dx=object.x-player.x;
+  const dy=object.y-player.y;
+
+  return {
+   ...object,
+   z:dx*fx+dy*fy,
+   lateral:-dx*fy+dy*fx
+  };
+
+ }).filter(object=>
+  object.z>.08
+
+ ).sort((a,b)=>
+  b.z-a.z
+ );
+
+ for(const object of objects){
+  if(
+   player.hidden&&
+   object.type==="locker"&&
+   object.index===player.locker.index
+  ){
+   continue;
+  }
+
+  const spriteWidth=
+   projection*object.w/object.z;
+
+  const spriteHeight=
+   projection*object.h/object.z;
+
+  const left=
+   W/2+
+   projection*object.lateral/object.z-
+   spriteWidth/2;
+
+  const bottom=
+   horizon+
+   projection*(eye-(object.lift||0))/object.z;
+
+  if(left>W||left+spriteWidth<0)continue;
+
+  const image=sprites[object.type];
+
+  ctx.globalAlpha=[
+   "key","door"
+  ].includes(object.type)
+   ?Math.max(.45,1-object.z/30)
+   :Math.max(.25,1-object.z/24);
+
+  for(
+   let x=Math.max(0,Math.floor(left));
+   x<Math.min(W,left+spriteWidth);
+   x+=2
+  ){
+   if(object.z>depthBuffer[x]+.1)continue;
+
+   const source=clamp(
+    (x-left)/spriteWidth*image.width,
+    0,image.width-1
+   );
+
+   ctx.drawImage(
+    image,
+    source,0,
+    Math.min(
+     image.width-source,
+     2/spriteWidth*image.width+1
+    ),
+    image.height,
+    x,bottom-spriteHeight,
+    2.4,spriteHeight
+   );
+  }
+
+  ctx.globalAlpha=1;
+ }
+
+ if(player.hidden){
+  ctx.fillStyle="#010304ef";
+  ctx.fillRect(0,0,W,H*.36);
+  ctx.fillRect(0,H*.6,W,H*.4);
+
+  ctx.fillStyle="#010304aa";
+  ctx.fillRect(0,H*.36,W*.14,H*.24);
+  ctx.fillRect(W*.86,H*.36,W*.14,H*.24);
+
+  ctx.fillStyle="#79958155";
+  ctx.fillRect(W*.14,H*.36,W*.72,2);
+  ctx.fillRect(W*.14,H*.6-2,W*.72,2);
+ }
+}
+
+/* ---------------- 캐비닛 응시 연출 ---------------- */
+
+function drawInspection(){
+ const enemy=activeInspector();
+ if(!enemy)return;
+
+ const t=enemy.inspectTime;
+ const approach=clamp(t/.5,0,1);
+ const turn=clamp((t-2.1)/1.2,0,1);
+
+ const h=H*(.82+approach*.1)*(1-turn*.24);
+ const w=h*(256/384);
+
+ const center=
+  W*.5+
+  Math.sin(t*1.7)*W*.006+
+  turn*W*.48;
+
+ const top=H*.30;
+ const facingWidth=w*Math.max(.24,1-turn*.72);
+
+ ctx.save();
+ ctx.beginPath();
+ ctx.rect(W*.14,H*.36,W*.72,H*.24);
+ ctx.clip();
+
+ ctx.fillStyle="#030706";
+ ctx.fillRect(0,H*.36,W,H*.24);
+ ctx.globalAlpha=1-turn*.65;
+
+ ctx.drawImage(
+  sprites["monster"+enemy.index],
+  center-facingWidth/2,
+  top,
+  facingWidth,h
+ );
+
+ if(turn>0){
+  ctx.fillStyle=
+   "rgba(0,0,0,"+(turn*.82)+")";
+
+  ctx.fillRect(
+   center-facingWidth/2,
+   top,
+   facingWidth,h
+  );
+ }
+
+ ctx.restore();
+}
+
+function drawBreathEffect(){
+ if(!breathProtects())return;
+
+ ctx.save();
+ ctx.strokeStyle="#8cdcd280";
+ ctx.lineWidth=2;
+
+ ctx.strokeRect(
+  W*.14,H*.36,W*.72,H*.24
+ );
+
+ ctx.restore();
+}
+
+/* ---------------- 사망 연출 ---------------- */
+
+function die(reason,enemy){
+ if(mode!=="play")return;
+
+ mode="death";
+ deathTime=0;
+ deathReason=reason;
+ deathMonster=enemy?enemy.index:0;
+ mildDeath=$("mild").checked;
+
+ clearInputs();
+ radarOn=false;
+
+ $("hud").style.display="none";
+ $("tracker").style.display="none";
+ $("touch").style.visibility="hidden";
+
+ unlockMouse();
+
+ tone(58,.8,.035,"sawtooth",22);
+ machineSound();
+}
+
+function drawDeath(){
+ const t=deathTime;
+
+ if(mildDeath){
+  ctx.fillStyle=
+   "rgba(0,0,0,"+clamp(t*1.3,0,1)+")";
+
+  ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#cfbbac";
+  ctx.font=
+   "bold "+Math.max(18,W*.03)+"px sans-serif";
+
+  ctx.textAlign="center";
+  ctx.fillText(
+   "신호가 끊겼습니다.",
+   W/2,H/2
+  );
+
+  return;
+ }
+
+ ctx.fillStyle="#100707";
+ ctx.fillRect(0,0,W,H);
+
+ const progress=clamp(t/.65,0,1);
+ const shake=(1-clamp(t/1.05,0,1))*9;
+ const h=H*(.45+progress*1.25);
+ const w=h*.8;
+
+ ctx.save();
+
+ ctx.translate(
+  (Math.random()-.5)*shake,
+  (Math.random()-.5)*shake
+ );
+
+ ctx.drawImage(
+  sprites["monster"+deathMonster],
+  82,20,94,130,
+  W/2-w/2,H*.46-h/2,w,h
+ );
+
+ ctx.strokeStyle="#58604f";
+ ctx.lineWidth=Math.max(3,W*.006);
+
+ for(const side of [-1,1]){
+  for(let i=0;i<4;i++){
+   const x=
+    W/2+side*(W*.26+i*W*.035);
+
+   ctx.beginPath();
+   ctx.moveTo(x+side*W*.2,H*1.1);
+
+   ctx.quadraticCurveTo(
+    x,H*.6,
+    x-side*W*.07,
+    H*(.34+i*.045)
+   );
+
+   ctx.stroke();
+  }
+ }
+
+ ctx.restore();
+
+ if(t>1.05){
+  ctx.fillStyle=
+   "rgba(0,0,0,"+
+   clamp((t-1.05)/.65,0,1)+")";
+
+  ctx.fillRect(0,0,W,H);
+ }
+
+ if(t>1.55){
+  ctx.fillStyle="#b9afa2";
+  ctx.font=
+   "bold "+Math.max(18,W*.032)+"px sans-serif";
+
+  ctx.textAlign="center";
+  ctx.fillText("신호 두절",W/2,H/2);
+ }
+}
+
+/* ---------------- 층 이동·결과 ---------------- */
+
+function elapsed(){
+ return Math.floor(totalTime/60)+"분 "+
+  Math.floor(totalTime%60)+"초";
+}
+
+function showPanel(title,html,buttonText){
+ clearInputs();
+ radarOn=false;
+ unlockMouse();
+
+ if(machineStop)machineStop();
+
+ $("hud").style.display="none";
+ $("tracker").style.display="none";
+ $("touch").style.visibility="hidden";
+
+ $("title").textContent=title;
+ $("description").innerHTML=html;
+ $("start").textContent=buttonText;
+ $("overlay").style.display="flex";
+}
+
+function finishFloor(){
+ if(floorIndex===2){
+  mode="victory";
+
+  showPanel(
+   "지상 탈출 성공",
+   "<p>마지막 계단문이 열리고 지상의 공기가 밀려왔습니다.</p>"+
+   "<p><strong>지하 3층부터 지하 1층까지 모두 통과했습니다.</strong></p>"+
+   "<p>총 탈출 시간: <strong>"+elapsed()+"</strong></p>"+
+   "<p>당신은 뒤를 돌아보지 않았습니다.</p>",
+   "처음부터 다시 도전"
+  );
+
+  tone(420,.55,.035,"sine",840);
+
+ }else{
+  mode="floorClear";
+
+  const nextFloor=2-floorIndex;
+
+  showPanel(
+   "지하 "+floorNumber()+"층 통과",
+   "<p>계단문을 잠그고 위층으로 올라갑니다.</p>"+
+   "<p>다음은 <strong>지하 "+nextFloor+"층</strong>입니다.<br>"+
+   "필요한 열쇠: <strong>"+(neededKeys()+1)+"개</strong><br>"+
+   "괴물: <strong>"+(nextFloor===1?2:1)+"마리</strong></p>"+
+   "<p>괴물은 이전 층의 달리기와 레이더 사용을 기억합니다.</p>"+
+   "<p>누적 시간: "+elapsed()+"</p>",
+   "지하 "+nextFloor+"층으로 올라가기"
+  );
+
+  tone(330,.3,.025,"sine",550);
+ }
+}
+
+function gameOver(){
+ mode="gameOver";
+
+ showPanel(
+  "신호 두절",
+  "<p>"+deathReason+"</p>"+
+  "<p>도달 층: <strong>지하 "+floorNumber()+"층</strong><br>"+
+  "이번 층 열쇠: <strong>"+keyCount+" / "+neededKeys()+"</strong><br>"+
+  "총 생존 시간: <strong>"+elapsed()+"</strong></p>"+
+  "<p>숨 참기는 연속 3초 미만으로 사용하세요. "+
+  "위층에서는 달리기와 레이더 소리도 더욱 조심해야 합니다.</p>",
+  "지하 3층부터 다시 시작"
+ );
+}
+
+function prepareFloor(){
+ clearInputs();
+
+ if(machineStop)machineStop();
+
+ keyCount=0;
+ levelTime=0;
+ crouched=false;
+ radarOn=false;
+
+ stepTimer=0;
+ beepTimer=0;
+ directorTimer=12;
+
+ machineVisible=false;
+ machineHidden=1;
+ machineCooldown=0;
+
+ resetBreathing();
+ generateWorld();
+
+ mode="play";
+
+ $("overlay").style.display="none";
+ $("hud").style.display="block";
+ $("tracker").style.display="none";
+ $("touch").style.visibility="visible";
+
+ [
+  "radarBtn","crouchBtn","runBtn","breathBtn"
+ ].forEach(id=>$(id).classList.remove("on"));
+
+ notify(
+  "지하 "+floorNumber()+"층 · 열쇠 "+
+  neededKeys()+"개 · 괴물 "+
+  enemies.length+"마리",
+  6
+ );
+
+ updateUI();
+ lockMouse();
+}
+
+$("start").addEventListener("click",()=>{
+ initAudio();
+
+ if(mode==="floorClear"){
+  floorIndex++;
+ }else{
+  floorIndex=0;
+  totalTime=0;
+
+  memory.runSeconds=0;
+  memory.radarPulses=0;
+ }
+
+ prepareFloor();
+});
+
+/* ---------------- UI ---------------- */
+
+function updateUI(){
+ $("area").textContent=
+  "지하 "+floorNumber()+"층 · 괴물 "+
+  enemies.length+"마리 · 조명 정상";
+
+ $("objective").textContent=
+  "열쇠 "+keyCount+" / "+neededKeys()+" · "+
+  (
+   keyCount>=neededKeys()
+    ?floorIndex===2
+     ?"지상 계단문으로 돌아가세요"
+     :"계단문으로 돌아가세요"
+    :"시설을 탐색하세요"
+  );
+
+ const state=$("state");
+
+ if(player.hidden&&breathing.caught){
+  state.textContent=
+   "발각됨 · 숨 참기로 막을 수 없습니다!";
+  state.style.color="#ff927c";
+
+ }else if(breathPressed()){
+  state.textContent=
+   "숨 참는 중 · 발각까지 "+
+   Math.max(0,3-breathing.time).toFixed(1)+"초";
+
+  state.style.color=breathing.time>=2
+   ?"#ffbd79"
+   :"#a9e6df";
+
+ }else if(player.hidden){
+  state.textContent=activeInspector()
+   ?"괴물이 바로 앞에서 수색 중"
+   :"은신 중 · 숨 참기는 연속 3초 미만";
+
+  state.style.color="#abc5b2";
+
+ }else{
+  const chasing=enemies.some(enemy=>
+   enemy.state==="chase"
+  );
+
+  const hearing=enemies.some(enemy=>
+   enemy.investigateSpeed&&
+   enemy.state==="investigate"
+  );
+
+  state.textContent=chasing
+   ?"위험 · 추격당하고 있습니다"
+   :hearing
+    ?"괴물이 소리 발생 지점을 추적 중"
+    :crouched
+     ?"웅크리기 · 이동 소음 감소"
+     :"시설 조명 정상 · 암전 없음";
+
+  state.style.color=chasing
+   ?"#ef9a83"
+   :"#abc5b2";
+ }
+
+ $("learning").textContent=floorIndex===2
+  ?"학습 단계 3 · 달리기·레이더를 두 마리 모두 감지"
+  :"학습 단계 "+(floorIndex+1)+
+   " · 청각 적응 "+
+   Math.round(learningBonus()/12*100)+"%";
+
+ $("stamina").style.width=
+  player.stamina+"%";
+
+ $("stamina").style.background=
+  player.stamina<25?"#c28a6a":"#99c29f";
+
+ $("breathBox").style.display=
+  player.hidden?"block":"none";
+
+ $("breathFill").style.width=
+  Math.min(100,breathing.time/3*100)+"%";
+
+ $("breathFill").style.background=
+  breathing.caught
+   ?"#ff6655"
+   :breathing.time>=2
+    ?"#ffb66f"
+    :"#8ed8d1";
+
+ $("breathLabel").textContent=
+  breathing.caught
+   ?"발각됨 · 나와서 도망치세요"
+   :"숨 참기 "+
+    breathing.time.toFixed(1)+" / 3.0초";
+
+ const item=nearbyObject();
+ const action=touchMode?"상호작용":"E";
+
+ if(player.hidden){
+  $("prompt").textContent=breathing.caught
+   ?"["+action+"] 나와서 도망치세요!"
+   :breathPressed()
+    ?"3초가 되기 전에 키나 버튼을 놓으세요!"
+    :touchMode
+     ?"[상호작용] 나오기 · [숨 참기] 길게 누르기"
+     :"[E] 나오기 · [Space] 숨 참기";
+
+ }else if(!item){
+  $("prompt").textContent="";
+
+ }else if(item.type==="key"){
+  $("prompt").textContent=
+   "["+action+"] 열쇠 줍기";
+
+ }else if(item.type==="locker"){
+  $("prompt").textContent=
+   "["+action+"] 캐비닛에 숨기";
+
+ }else{
+  $("prompt").textContent=
+   keyCount>=neededKeys()
+    ?"["+action+"] "+
+     (floorIndex===2
+      ?"지상으로 탈출"
+      :"다음 층으로 올라가기")
+    :"["+action+"] 잠긴 계단문 · 열쇠 "+
+     neededKeys()+"개 필요";
+ }
+
+ if(levelTime>noticeEnd){
+  $("notice").textContent="";
+ }
+}
+
+/* ---------------- 입력 ---------------- */
+
+function releaseBreath(){
+ breathing.touch=false;
+ $("breathBtn").classList.remove("on");
+}
+
+function clearInputs(){
+ Object.keys(held).forEach(key=>{
+  delete held[key];
+ });
+
+ runHeld=false;
+ joy.x=0;
+ joy.y=0;
+ joy.id=null;
+ lookId=null;
+
+ releaseBreath();
+
+ $("knob").style.transform="";
+ $("runBtn").classList.remove("on");
+}
+
+function unlockMouse(){
+ if(
+  document.pointerLockElement&&
+  document.exitPointerLock
+ ){
+  document.exitPointerLock();
+ }
+}
+
+function lockMouse(){
+ if(touchMode||mode!=="play")return;
+
+ try{
+  const result=canvas.requestPointerLock
+   ?canvas.requestPointerLock()
+   :null;
+
+  if(result&&result.catch){
+   result.catch(()=>{});
+  }
+ }catch{}
+}
+
+canvas.addEventListener("click",lockMouse);
+
+addEventListener("keydown",event=>{
+ if(mode!=="play")return;
+
+ if([
+  "KeyW","KeyA","KeyS","KeyD",
+  "ArrowLeft","ArrowRight",
+  "ArrowUp","ArrowDown","Space"
+ ].includes(event.code)){
+  event.preventDefault();
+ }
+
+ held[event.code]=true;
+
+ if(event.repeat)return;
+
+ if(event.code==="KeyE")interact();
+ if(event.code==="KeyQ")toggleRadar();
+ if(event.code==="KeyC")toggleCrouch();
+});
+
+addEventListener("keyup",event=>{
+ held[event.code]=false;
+});
+
+addEventListener("blur",clearInputs);
+
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)clearInputs();
+});
+
+addEventListener("mousemove",event=>{
+ if(
+  mode==="play"&&
+  document.pointerLockElement===canvas
+ ){
+  player.angle+=
+   event.movementX*.0025*sensitivity();
+ }
+});
+
+/* 터치 이동 */
+const stick=$("stick");
+
+function setStick(event){
+ const rect=stick.getBoundingClientRect();
+
+ let x=event.clientX-rect.left-rect.width/2;
+ let y=event.clientY-rect.top-rect.height/2;
+
+ const length=Math.hypot(x,y);
+
+ if(length>37){
+  x=x/length*37;
+  y=y/length*37;
+ }
+
+ joy.x=x/37;
+ joy.y=y/37;
+
+ $("knob").style.transform=
+  "translate("+x+"px,"+y+"px)";
+}
+
+stick.addEventListener("pointerdown",event=>{
+ event.preventDefault();
+
+ if(mode!=="play"||joy.id!==null)return;
+
+ joy.id=event.pointerId;
+ stick.setPointerCapture(event.pointerId);
+ setStick(event);
+});
+
+stick.addEventListener("pointermove",event=>{
+ if(event.pointerId===joy.id){
+  setStick(event);
+ }
+});
+
+function releaseStick(event){
+ if(event.pointerId!==joy.id)return;
+
+ joy.id=null;
+ joy.x=0;
+ joy.y=0;
+
+ $("knob").style.transform="";
+}
+
+[
+ "pointerup","pointercancel","lostpointercapture"
+].forEach(name=>{
+ stick.addEventListener(name,releaseStick);
+});
+
+/* 터치 시점 */
+canvas.addEventListener("pointerdown",event=>{
+ if(
+  mode!=="play"||
+  event.pointerType==="mouse"||
+  event.clientX<innerWidth*.38
+ ){
+  return;
+ }
+
+ lookId=event.pointerId;
+ lookX=event.clientX;
+
+ canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener("pointermove",event=>{
+ if(
+  mode!=="play"||
+  event.pointerId!==lookId
+ ){
+  return;
+ }
+
+ player.angle+=
+  (event.clientX-lookX)*.006*sensitivity();
+
+ lookX=event.clientX;
+});
+
+[
+ "pointerup","pointercancel","lostpointercapture"
+].forEach(name=>{
+ canvas.addEventListener(name,event=>{
+  if(event.pointerId===lookId){
+   lookId=null;
+  }
+ });
+});
+
+/* 터치 버튼 */
+function bindButton(id,action){
+ $(id).addEventListener("pointerdown",event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  action();
+ });
+}
+
+bindButton("useBtn",interact);
+bindButton("radarBtn",toggleRadar);
+bindButton("crouchBtn",toggleCrouch);
+
+$("runBtn").addEventListener("pointerdown",event=>{
+ event.preventDefault();
+
+ if(mode!=="play")return;
+
+ runHeld=true;
+
+ $("runBtn").classList.add("on");
+ $("runBtn").setPointerCapture(event.pointerId);
+});
+
+[
+ "pointerup","pointercancel","lostpointercapture"
+].forEach(name=>{
+ $("runBtn").addEventListener(name,()=>{
+  runHeld=false;
+  $("runBtn").classList.remove("on");
+ });
+});
+
+$("breathBtn").addEventListener("pointerdown",event=>{
+ event.preventDefault();
+ event.stopPropagation();
+
+ if(mode!=="play"||!player.hidden)return;
+
+ breathing.touch=true;
+
+ $("breathBtn").setPointerCapture(event.pointerId);
+});
+
+[
+ "pointerup","pointercancel","lostpointercapture"
+].forEach(name=>{
+ $("breathBtn").addEventListener(name,releaseBreath);
+});
+
+document.addEventListener("contextmenu",event=>{
+ event.preventDefault();
+});
+
+/* ---------------- 메인 루프 ---------------- */
+
+function frame(timestamp){
+ const dt=Math.min(
+  (timestamp-lastFrame)/1000||.016,
+  .04
+ );
+
+ lastFrame=timestamp;
+
+ if(mode==="play"&&!document.hidden){
+  totalTime+=dt;
+  levelTime+=dt;
+
+  updatePlayer(dt);
+  updateBreathing(dt);
+  updateDirector(dt);
+
+  for(const enemy of enemies){
+   if(mode!=="play")break;
+   updateEnemy(enemy,dt);
+  }
+
+  if(mode==="play"){
+   updateAppearance(dt);
+   updateRadar(dt);
+   updateUI();
+  }
+
+ }else if(
+  mode==="death"&&
+  !document.hidden
+ ){
+  deathTime+=dt;
+
+  if(deathTime>2.25){
+   gameOver();
+  }
+ }
+
+ if(player){
+  drawWorld();
+ }else{
+  ctx.fillStyle="#020507";
+  ctx.fillRect(0,0,W,H);
+ }
+
+ if(mode==="play"){
+  drawInspection();
+  drawBreathEffect();
+ }
+
+ if(mode==="death"){
+  drawDeath();
+ }
+
+ requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
